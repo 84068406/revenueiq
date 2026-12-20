@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -24,6 +25,17 @@ class Settings(BaseSettings):
 
     # Database: PostgreSQL in production/Docker; SQLite locally when Postgres is absent
     DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'revenueiq.db').as_posix()}"
+
+    @field_validator("DATABASE_URL", mode="after")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        # Supabase/Neon hand out postgresql:// (or postgres://) URLs, which
+        # SQLAlchemy maps to psycopg2 — not installed. We ship psycopg (v3).
+        if value.startswith("postgres://"):
+            return "postgresql+psycopg://" + value[len("postgres://") :]
+        if value.startswith("postgresql://"):
+            return "postgresql+psycopg://" + value[len("postgresql://") :]
+        return value
 
     # Security
     SECRET_KEY: str = os.getenv(

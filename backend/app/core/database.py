@@ -14,7 +14,12 @@ is_sqlite = settings.DATABASE_URL.startswith("sqlite")
 connect_args = {"check_same_thread": False} if is_sqlite else {}
 engine_kwargs = {"pool_pre_ping": True}
 if not is_sqlite:
-    engine_kwargs.update({"pool_size": 10, "max_overflow": 20})
+    # Small pool: one free-tier instance against Supabase/Neon free Postgres
+    # (often behind a pooler with low connection caps). pool_recycle drops
+    # connections before the provider/pooler idles them out.
+    engine_kwargs.update(
+        {"pool_size": 5, "max_overflow": 5, "pool_recycle": 300, "pool_timeout": 30}
+    )
 
 engine = create_engine(
     settings.DATABASE_URL,

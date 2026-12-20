@@ -1,0 +1,42 @@
+# RevenueIQ backend on Render (free tier).
+# Frontend is deployed separately on Vercel with root directory `frontend/`
+# and NEXT_PUBLIC_API_URL=https://<this-service>.onrender.com/api/v1
+#
+# Note: a manually-created service named revenueiq-api already exists.
+# Either link this blueprint to it / delete it first, or just push the
+# Dockerfile fix and set the env vars below on the existing service.
+services:
+  - type: web
+    name: revenueiq-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      # Supabase/Neon Postgres connection string (postgresql://... is fine;
+      # the app rewrites it to the psycopg v3 driver). Leave unset only if
+      # you accept the ephemeral SQLite fallback (data lost on restart).
+      - key: DATABASE_URL
+        sync: false
+      - key: REVENUEIQ_SECRET_KEY
+        generateValue: true
+      # Comma-separated frontend origins, e.g. https://revenueiq.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      # Cross-site Vercel -> Render cookies require SameSite=None + Secure.
+      # (Auth primarily uses the Authorization: Bearer header, which works
+      # regardless; this keeps the cookie fallback working too.)
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: DEMO_SEED_ON_STARTUP
+        value: "true"

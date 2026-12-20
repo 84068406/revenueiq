@@ -63,6 +63,8 @@ export default function ImportDatasetWizardPage() {
   const [issueTab, setIssueTab] = useState<"critical" | "warning" | "info">("critical");
   const [historyDetail, setHistoryDetail] = useState<AnyData | null>(null);
 
+  // uploadToken is an intentional dependency: a fresh idempotency key per upload.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const idempotencyKey = useMemo(() => `imp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`, [uploadToken]);
 
   const { data: history = [] } = useQuery<AnyData[]>({
