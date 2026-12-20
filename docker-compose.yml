@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: revenueiq-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-revenueiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-revenueiq_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-revenueiq}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U revenueiq"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: revenueiq-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: revenueiq-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: revenueiq-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-revenueiq}:${POSTGRES_PASSWORD:-revenueiq_secret}@postgres:5432/${POSTGRES_DB:-revenueiq}
+      REDIS_URL: redis://redis:6379/0
+      REVENUEIQ_SECRET_KEY: ${REVENUEIQ_SECRET_KEY:-change-me-in-production-32-chars-minimum}
+      CORS_ORIGINS: http://localhost:3000
+      APP_ENV: production
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: revenueiq-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
